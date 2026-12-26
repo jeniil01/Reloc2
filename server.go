@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -254,6 +255,10 @@ func (s *server) handleProxyConn(conn net.Conn) {
 			s.serveMITM(raw, normHost, chain)
 			return
 		}
+		if os.Getenv("RELOC_ONLY_INTERCEPT") == "1" {
+			writeHTTPError(conn, http.StatusForbidden, "Forbidden")
+			return
+		}
 		if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 			return
 		}
@@ -303,6 +308,10 @@ func (s *server) handlePlainHTTP(conn net.Conn, br *bufio.Reader, req *http.Requ
 		return
 	}
 
+	if os.Getenv("RELOC_ONLY_INTERCEPT") == "1" {
+		writeHTTPError(conn, http.StatusForbidden, "Forbidden")
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	if strings.EqualFold(strings.TrimSpace(req.Header.Get("Expect")), "100-continue") {
